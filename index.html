@@ -1,0 +1,207 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#ff0055" />
+  <meta charset="UTF-8" />
+  <title>Car Battle Arena</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+    body{background:#0b0d17;color:#fff;display:flex;flex-direction:column;align-items:center;padding:10px}
+    #lobby{position:fixed;inset:0;background:radial-gradient(circle at center,#182038 0%,#090a0f 100%);display:flex;justify-content:center;align-items:center;z-index:20;padding:12px;overflow-y:auto}
+    .lobby-wrap{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;width:960px;max-width:98vw}
+    .panel{background:#13182b;border:2px solid #00f5d4;border-radius:12px;padding:18px}
+    .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+    input{flex:1;padding:10px;font-size:14px;border-radius:8px;border:1px solid #555;background:#0b0d17;color:#fff}
+    .m-btn{padding:11px 10px;font-size:13px;font-weight:700;border:none;border-radius:8px;cursor:pointer}
+    .m-bot{background:#00f5d4;color:#000} .m-2p{background:#ffd700;color:#000} .m-onl{background:#ff0055;color:#fff}
+    .mode-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+    .shop-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+    .car-item{display:flex;justify-content:space-between;align-items:center;background:#0d1120;border:1px solid #2b3554;padding:9px 12px;border-radius:8px;font-size:13px}
+    .car-item.active{border-color:#00f5d4;background:#132536}
+    .lb-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+    .lb-box{background:#0d1120;border:1px solid #2b3554;border-radius:8px;padding:10px}
+    .lb-box h4{color:#ffd700;font-size:12px;margin-bottom:6px;border-bottom:1px solid #222;padding-bottom:4px}
+    .lb-box ul{list-style:none;font-size:12px;display:flex;flex-direction:column;gap:4px}
+    .lb-box li{display:flex;justify-content:space-between}
+    #hud{width:800px;display:flex;justify-content:space-between;align-items:center;background:#15192b;padding:10px 16px;border:2px solid #00f5d4;border-bottom:none;border-radius:10px 10px 0 0;font-weight:700;font-size:13px}
+    canvas{background:#1c2135;border:2px solid #00f5d4;border-radius:0 0 10px 10px;display:block}
+    #wait-screen{display:none;position:fixed;inset:0;background:rgba(11,13,23,.94);z-index:19;flex-direction:column;justify-content:center;align-items:center;gap:14px}
+    .spinner{width:44px;height:44px;border:5px solid #333;border-top-color:#00f5d4;border-radius:50%;animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <div id="lobby">
+    <div class="lobby-wrap">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="color:#00f5d4">🏎️ CAR BATTLE ARENA</h2><span style="background:#1c243d;padding:6px 12px;border-radius:8px;color:#ffd700;font-weight:700;font-size:14px">💰 <b id="my-gold">0</b> | 🏆 Rank: <b id="my-rank">0</b></span></div>
+        <div class="row"><input id="name1" placeholder="Nhập tên của bạn (Tự lưu tiền & xe)..." onchange="syncUser()" /><input id="name2" placeholder="Tên Người 2 (Nếu chơi 2P)..." /></div>
+        <div class="mode-grid"><button class="m-btn m-bot" onclick="startMode('bot')">🤖 CHƠI VỚI BOT<br><small>(6 Xe Đấu Trường)</small></button><button class="m-btn m-2p" onclick="startMode('local2p')">👥 CHƠI 2 NGƯỜI<br><small>(1v1 Cùng Máy)</small></button><button class="m-btn m-onl" onclick="startMode('online')">🌐 ĐẤU ĐỘI ONLINE<br><small>(Đủ 6/6 Người Đấu)</small></button><button class="m-btn" style="background:#a855f7;color:#fff" onclick="startMode('survival')">☠️ SINH TỒN BO ĐIỆN<br><small>(Tối đa 20 Người - Có Rank)</small></button></div>
+        <div class="lb-grid"><div class="lb-box"><h4>🏆 TOP CAO THỦ RANK</h4><ul id="lb-rank"></ul></div><div class="lb-box"><h4>💰 TOP ĐẠI GIA TIỀN VÀNG</h4><ul id="lb-gold"></ul></div></div>
+        <div style="margin-top:10px;font-size:12px;color:#aaa;line-height:1.5"><b>Lái Chuột + Phím:</b> Di chuột hướng lái + Giữ <b>W</b> (hoặc <b>Chuột Trái</b>) để chạy | <b>Chuột Phải / F</b>: Phóng Nitro<br><b>Phím P1:</b> Lái <b>W A S D</b> | Nitro: <b>F</b> | Tên lửa: <b>Q</b><br><b>Phím P2:</b> Lái <b>Mũi Tên</b> | Nitro: <b>M</b> | Tên lửa: <b>Enter</b></div>
+      </div>
+      <div class="panel" style="border-color:#ffd700"><h3 style="color:#ffd700;text-align:center">🛒 GARA CỬA HÀNG SIÊU XE</h3><div class="shop-list" id="shop-list"></div></div>
+    </div>
+  </div>
+  <div id="wait-screen"><div class="spinner"></div><h2 style="color:#00f5d4">🌐 PHÒNG CHỜ ĐẤU TRƯỜNG ONLINE (6 NGƯỜI)</h2><p id="wait-count" style="color:#ffd700;font-size:18px;font-weight:700">Đang kết nối: 1 / 6 người chơi...</p><div style="display:flex;gap:12px"><button class="m-btn m-bot" onclick="socket.emit('force-start')">⚡ Bắt Đầu Sớm (Test)</button><button class="m-btn m-2p" onclick="location.reload()">🏠 Quay Lại Sảnh</button></div></div>
+  <div id="dead-box" style="display:none;position:fixed;inset:0;background:rgba(120,0,0,.85);z-index:18;flex-direction:column;justify-content:center;align-items:center;gap:14px"><h1 id="dead-title" style="color:#ffd700;font-size:32px">💥 XE CỦA BẠN ĐÃ NỔ TUNG!</h1><button class="m-btn m-bot" style="padding:12px 24px" onclick="respawnMe()">🔄 HỒI SINH NGAY</button></div>
+  <div id="hud"><span id="hud-p1">P1 ❤️ 100 | ⚡ 100% | 🏆 0</span><span id="hud-p2" style="color:#ffd700"></span><button style="padding:5px 10px;background:#e94560;color:#fff;border:none;border-radius:5px;cursor:pointer;font-weight:700" onclick="location.reload()">🏠 Về Gara</button></div>
+  <canvas id="game" width="800" height="540"></canvas>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io(), canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+    let state = { cars: {}, items: new Array(), rockets: new Array() }, curMode = '', joined = false, shake = 0;
+    let carSpecs = {}, myProfile = { name: 'Tay Đua', gold: 0, rank: 0, owned: new Array(1), selected: 1 };
+    const keys = {}, booms = new Array();
+
+    function syncUser() { socket.emit('login-user', document.getElementById('name1').value.trim() || 'Tay Đua'); }
+    socket.on('init-data', ({ specs, users }) => { carSpecs = specs; renderLB(users); syncUser(); });
+    socket.on('db-update', (users) => renderLB(users));
+    socket.on('user-profile', (u) => { myProfile = u; document.getElementById('my-gold').textContent = u.gold; document.getElementById('my-rank').textContent = u.rank; renderShop(); });
+
+    function renderShop() {
+      const box = document.getElementById('shop-list'); box.innerHTML = '';
+      Object.entries(carSpecs).forEach(([id, s]) => {
+        const cid = Number(id), owned = myProfile.owned.includes(cid), active = myProfile.selected === cid;
+        const btnText = active ? '✅ Đang Dùng' : (owned ? '🚗 Chọn Xe' : `💰 ${s.price}`);
+        const btnCol = active ? '#00ff88' : (owned ? '#00f5d4' : '#ffd700');
+        box.innerHTML += `<div class="car-item ${active ? 'active' : ''}"><div><b style="color:${s.color}">${s.name}</b><br><small style="color:#aaa">❤️Máu: ${s.hp} | ⚡Tốc độ: ${s.spd}x | 💥Đâm: ${s.dmg}x</small></div><button class="m-btn" style="background:${btnCol};color:#000" onclick="buyOrPick(${cid})">${btnText}</button></div>`;
+      });
+    }
+
+    function buyOrPick(carId) { socket.emit('buy-car', { name: document.getElementById('name1').value.trim() || 'Tay Đua', carId }); }
+    function renderLB(list) {
+      const drawList = (elId, arr, fn) => { const ul = document.getElementById(elId); ul.innerHTML = ''; arr.slice(0, 5).forEach((u, i) => { ul.innerHTML += `<li><span>#${i+1} ${u.name}</span><b>${fn(u)}</b></li>`; }); };
+      drawList('lb-rank', [...list].sort((a,b) => b.rank - a.rank), u => u.rank + ' đ');
+      drawList('lb-gold', [...list].sort((a,b) => b.gold - a.gold), u => u.gold + ' 💰');
+    }
+
+    function startMode(mode) {
+      curMode = mode;
+      socket.emit('join-mode', { mode, name1: document.getElementById('name1').value.trim() || 'Tay Đua', name2: document.getElementById('name2').value.trim() || 'Người 2' });
+      document.getElementById('lobby').style.display = 'none';
+      if (mode === 'online' || mode === 'survival') document.getElementById('wait-screen').style.display = 'flex';
+      joined = true;
+    }
+
+        socket.on('waiting', (data) => {
+      const cnt = typeof data === 'object' ? data.cnt : data;
+      const max = typeof data === 'object' ? data.max : 6;
+      document.getElementById('wait-screen').style.display = 'flex';
+      document.getElementById('wait-count').textContent = `Đang kết nối: ${cnt} / ${max} người chơi...`;
+    });
+    socket.on('survival-win', (winner) => {
+      document.getElementById('dead-box').style.display = 'flex';
+      document.getElementById('dead-title').textContent = `👑 TOP 1 SINH TỒN: ${winner} (+100 Rank)!`;
+    });
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase(); keys[k] = true; if (!joined) return;
+      if (curMode === 'local2p') {
+        if (k === 'f') socket.emit('boost', socket.id + '_p1'); if (k === 'q') socket.emit('fire', socket.id + '_p1');
+        if (k === 'm') socket.emit('boost', socket.id + '_p2'); if (e.key === 'Enter') socket.emit('fire', socket.id + '_p2');
+      } else { if (k === 'f' || k === 'm') socket.emit('boost', socket.id); if (k === 'q' || e.key === 'Enter' || e.code === 'Space') socket.emit('fire', socket.id); }
+    });
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+    socket.on('crash', ({ x, y }) => { booms.push({ x, y, r: 8, a: 1 }); shake = 8; });
+
+    function respawnMe() {
+      if (curMode === 'local2p') { socket.emit('respawn', socket.id + '_p1'); socket.emit('respawn', socket.id + '_p2'); }
+      else { socket.emit('respawn', socket.id); }
+    }
+
+        let mouseX = 400, mouseY = 270, mouseActive = false, leftDown = false;
+    canvas.addEventListener('mousemove', e => {
+      const r = canvas.getBoundingClientRect();
+      mouseX = (e.clientX - r.left) * (800 / r.width);
+      mouseY = (e.clientY - r.top) * (540 / r.height);
+      mouseActive = true;
+    });
+    canvas.addEventListener('mousedown', e => {
+      if (!joined) return;
+      if (e.button === 0) leftDown = true;
+      if (e.button === 2) { e.preventDefault(); socket.emit('boost', socket.id); }
+      if (e.button === 1) { e.preventDefault(); socket.emit('fire', socket.id); }
+    });
+    window.addEventListener('mouseup', e => { if (e.button === 0) leftDown = false; });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    setInterval(() => {
+      if (!joined) return;
+      const g1 = (keys['w'] || leftDown ? 1 : 0) - (keys['s'] ? 0.6 : 0), t1 = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
+      const g2 = (keys['arrowup'] ? 1 : 0) - (keys['arrowdown'] ? 0.6 : 0), t2 = (keys['arrowright'] ? 1 : 0) - (keys['arrowleft'] ? 1 : 0);
+      if (curMode === 'local2p') {
+        if (g1 !== 0 || t1 !== 0) socket.emit('drive', { carId: socket.id + '_p1', gas: g1, turn: t1 });
+        if (g2 !== 0 || t2 !== 0) socket.emit('drive', { carId: socket.id + '_p2', gas: g2, turn: t2 });
+      } else {
+        const g = g1 || g2, t = t1 || t2;
+        const me = state.cars[socket.id];
+        if (me && mouseActive && t === 0) {
+          const targetAngle = Math.atan2(mouseY - me.y, mouseX - me.x);
+          socket.emit('drive', { carId: socket.id, gas: g, turn: 0, targetAngle });
+        } else if (g !== 0 || t !== 0) {
+          socket.emit('drive', { carId: socket.id, gas: g, turn: t });
+        }
+      }
+    }, 33);
+
+    socket.on('state', s => {
+      document.getElementById('wait-screen').style.display = 'none'; state = s;
+      if (curMode === 'local2p') {
+        const p1 = s.cars[socket.id + '_p1'], p2 = s.cars[socket.id + '_p2'];
+        if (p1) document.getElementById('hud-p1').textContent = `${p1.name}: ❤️${p1.hp} | ⚡${Math.round(p1.nitroEnergy)}% | 🏆${p1.score}`;
+        if (p2) document.getElementById('hud-p2').textContent = `${p2.name}: ❤️${p2.hp} | ⚡${Math.round(p2.nitroEnergy)}% | 🏆${p2.score}`;
+        const anyDead = (p1 && p1.dead) || (p2 && p2.dead);
+        document.getElementById('dead-box').style.display = anyDead ? 'flex' : 'none';
+        if (anyDead) document.getElementById('dead-title').textContent = p1 && p1.dead ? `🏆 ${p2.name} THẮNG VÁN NÀY!` : `🏆 ${p1.name} THẮNG VÁN NÀY!`;
+      } else {
+        const me = s.cars[socket.id];
+        if (me) {
+          document.getElementById('hud-p1').textContent = `${me.name}: ❤️${me.hp}/${me.maxHp} | ⚡Nitro: ${Math.round(me.nitroEnergy)}% | 🚀${me.rockets} | 🏆Hạ: ${me.score}`;
+          document.getElementById('hud-p2').textContent = curMode === 'bot' ? '🤖 Đấu 6 Xe (Bot)' : '🌐 Đấu Online 6/6';
+          if (me.dead) { document.getElementById('dead-box').style.display = 'flex'; if (curMode === 'survival') document.getElementById('dead-title').textContent = '💀 BẠN ĐÃ BỊ LOẠI KHỎI VÒNG BO!'; }
+        }
+      }
+      draw();
+    });
+
+    function draw() {
+      ctx.save();
+      if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 2); shake--; }
+      ctx.clearRect(0, 0, 800, 540);
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(400, 270, 140, 0, Math.PI * 2); ctx.stroke();
+            if (state.zoneR > 0) {
+        ctx.strokeStyle = '#ff0055'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(400, 270, state.zoneR, 0, Math.PI * 2); ctx.stroke();
+      }
+      const icons = { nitro: '⚡', shield: '🛡️', rocket: '🚀', repair: '🔧' };
+      ctx.font = '22px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      state.items.forEach(it => ctx.fillText(icons[it.type], it.x, it.y));
+      state.rockets.forEach(r => {
+        ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.angle);
+        ctx.fillStyle = '#ff0055'; ctx.fillRect(-10, -4, 20, 8); ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.arc(-12, 0, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+      Object.values(state.cars).filter(c => !c.dead).forEach(c => {
+        ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.angle);
+        if (c.nitro > 0) { ctx.fillStyle = '#00f5d4'; ctx.beginPath(); ctx.moveTo(-22, -7); ctx.lineTo(-42 - Math.random()*12, 0); ctx.lineTo(-22, 7); ctx.fill(); }
+        ctx.fillStyle = '#111'; ctx.fillRect(-16, -15, 10, 4); ctx.fillRect(8, -15, 10, 4); ctx.fillRect(-16, 11, 10, 4); ctx.fillRect(8, 11, 10, 4);
+        ctx.fillStyle = c.color; ctx.fillRect(-20, -11, 40, 22);
+        if (c.carType >= 4) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(-20, -11, 40, 22); }
+        ctx.fillStyle = '#0b0d17'; ctx.fillRect(2, -8, 10, 16);
+        if (c.shield > 0) { ctx.strokeStyle = '#00b4d8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.restore();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Arial'; ctx.fillText(c.name, c.x, c.y - 26);
+        ctx.fillStyle = '#333'; ctx.fillRect(c.x - 18, c.y - 20, 36, 4); ctx.fillStyle = '#00ff88'; ctx.fillRect(c.x - 18, c.y - 20, (c.hp / c.maxHp) * 36, 4);
+      });
+      booms.forEach((b, i) => { ctx.fillStyle = `rgba(255,100,0,${b.a})`; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.fill(); b.r += 5; b.a -= 0.08; if (b.a <= 0) booms.splice(i, 1); });
+      ctx.restore();
+    }
+  </script>
+<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }</script>
+</body>
+</html>
+
+
+

@@ -1,0 +1,9 @@
+﻿{
+  "name": "Car Battle Arena",
+  "short_name": "Car Battle",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0d17",
+  "theme_color": "#ff0055",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png" }]
+}
